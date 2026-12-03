@@ -1,9 +1,9 @@
-﻿/**
+/**
  * 🚀 NAXIO PRO — TOTAL ANTI-FALLOUT SERVICE WORKER
  * Sistema Híbrido: Cache-First para velocidade, Network-First para Hub Local.
  */
 
-const CACHE_NAME = 'naxio-extreme-v20261120a';
+const CACHE_NAME = 'naxio-extreme-v20261203a';
 const ASSETS_TO_CACHE = [
     '/',
     '/index.html',

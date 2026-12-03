@@ -1839,17 +1839,40 @@ const GarcomSystem = {
             const waiterName = GarcomSystem.state.waiterName || '';
 
             try {
-                // Fetch VENDAS (Orders) NO PERÍODO
-                // OBS: Agora buscamos na tabela de vendas históricas (orders), pois 'comandas' é limpa ao fechar.
-                const { data: vendas, error } = await _sb.from('orders')
-                    .select('observacao, total_pago, taxa_servico, created_at, status, products(nome, preco, categoria)')
-                    .eq('store_id', GarcomSystem.state.storeId)
-                    .neq('status', 'cancelado')
-                    .neq('status', 'devolvido')
-                    .gte('created_at', start)
-                    .lte('created_at', end);
+                // Fetch VENDAS (Orders) NO PERÍODO com PAGINAÇÃO COMPLETA (sem limite de 1.000 linhas do Supabase)
+                // OBS: Buscamos na tabela de vendas históricas (orders), pois 'comandas' é limpa ao fechar.
+                let vendas = [];
+                let lastCreatedAt = null;
+                const seenIds = new Set();
+                const PAGE_SIZE = 1000;
 
-                if (error) throw error;
+                while (true) {
+                    let q = _sb.from('orders')
+                        .select('id, observacao, total_pago, taxa_servico, created_at, status, products(nome, preco, categoria)')
+                        .eq('store_id', GarcomSystem.state.storeId)
+                        .neq('status', 'cancelado')
+                        .neq('status', 'devolvido')
+                        .gte('created_at', lastCreatedAt || start)
+                        .lte('created_at', end)
+                        .order('created_at', { ascending: true })
+                        .limit(PAGE_SIZE);
+
+                    const { data: page, error } = await q;
+                    if (error) throw error;
+                    if (!page || page.length === 0) break;
+
+                    let novosNaPagina = 0;
+                    for (const row of page) {
+                        if (!seenIds.has(row.id)) {
+                            seenIds.add(row.id);
+                            vendas.push(row);
+                            novosNaPagina++;
+                        }
+                    }
+
+                    if (page.length < PAGE_SIZE || novosNaPagina === 0) break;
+                    lastCreatedAt = page[page.length - 1].created_at;
+                }
 
                 let totalSold = 0;
                 let itemsCount = 0;
