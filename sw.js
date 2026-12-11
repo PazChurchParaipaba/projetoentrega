@@ -3,7 +3,7 @@
  * Sistema Híbrido: Cache-First para velocidade, Network-First para Hub Local.
  */
 
-const CACHE_NAME = 'naxio-extreme-v20261211a';
+const CACHE_NAME = 'naxio-extreme-v20261211b';
 const ASSETS_TO_CACHE = [
     '/',
     '/index.html',
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
 
     // 2. Chama o HUB Local (Não cachear chamadas de API do HUB)
     if (url.pathname.includes('/api/local/')) {
-        event.respondWith(fetch(event.request).catch(() => new Response(JSON.stringify({error: 'HUB_OFFLINE'}), { status: 503 })));
+        event.respondWith(fetch(event.request).catch(() => new Response(JSON.stringify({ error: 'HUB_OFFLINE' }), { status: 503 })));
         return;
     }
 

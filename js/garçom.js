@@ -220,13 +220,14 @@ const GarcomSystem = {
             const cacheTime = localStorage.getItem('WAITER_MENU_TIME');
             const now = Date.now();
 
-            // Reload if cache is older than 2 hours or force reload
-            if (cache && cacheTime && (now - cacheTime < 7200000)) {
+            // Reload if cache is older than 6 hours; only refresh in background if older than 30 min
+            if (cache && cacheTime && (now - cacheTime < 21600000)) {
                 GarcomSystem.state.menu = JSON.parse(cache);
                 GarcomSystem.data.extractCategories();
                 console.log("📦 Loaded Menu from Cache");
-                // Background update
-                GarcomSystem.data.updateMenuCache();
+                if (now - cacheTime > 1800000) {
+                    GarcomSystem.data.updateMenuCache();
+                }
             } else {
                 await GarcomSystem.data.updateMenuCache();
             }
@@ -319,49 +320,61 @@ const GarcomSystem = {
                     status: 'sent'
                 }));
 
-                // 1. Busca apenas o ID da comanda (sem SELECT de items — mais rápido)
-                const { data: extComanda } = await _sb.from('comandas')
-                    .select('id')
-                    .eq('store_id', GarcomSystem.state.storeId)
-                    .eq('numero', tableNum)
-                    .neq('status', 'arquivada')
-                    .order('created_at', { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
+                // 1. Executa envio com Retry Automático (até 3 tentativas em caso de oscilação de rede)
+                let comandaId = null;
+                let lastErr = null;
+                for (let attempt = 1; attempt <= 3; attempt++) {
+                    try {
+                        const { data: extComanda, error: findErr } = await _sb.from('comandas')
+                            .select('id')
+                            .eq('store_id', GarcomSystem.state.storeId)
+                            .eq('numero', tableNum)
+                            .neq('status', 'arquivada')
+                            .order('created_at', { ascending: false })
+                            .limit(1)
+                            .maybeSingle();
 
-                let comandaId;
+                        if (findErr) throw findErr;
 
-                if (extComanda) {
-                    comandaId = extComanda.id;
+                        if (extComanda) {
+                            comandaId = extComanda.id;
 
-                    // 2a. ✅ APPEND ATÔMICO via RPC (PostgreSQL faz o merge no servidor)
-                    // Zero race condition: mesmo 10 garçons ao mesmo tempo não perdem itens.
-                    // A função append_comanda_items usa || (JSONB concat) diretamente no UPDATE.
-                    const { error } = await _sb.rpc('append_comanda_items', {
-                        p_comanda_id: comandaId,
-                        p_new_items: stampedItems,
-                        p_obs_geral: obsGeral || null
-                    });
+                            // 2a. ✅ APPEND ATÔMICO via RPC (PostgreSQL faz o merge no servidor)
+                            const { error } = await _sb.rpc('append_comanda_items', {
+                                p_comanda_id: comandaId,
+                                p_new_items: stampedItems,
+                                p_obs_geral: obsGeral || null
+                            });
 
-                    if (error) throw error;
+                            if (error) throw error;
 
-                    // 3. 🚨 SINALIZA O AGENTE — Força a flag de impressão para True
-                    await _sb.from('comandas').update({ imprimir_cozinha: true }).eq('id', comandaId);
+                            // 3. 🚨 SINALIZA O AGENTE — Força a flag de impressão para True
+                            await _sb.from('comandas').update({ imprimir_cozinha: true }).eq('id', comandaId);
+                        } else {
+                            // 2b. Comanda nova: INSERT com imprimir_cozinha=true
+                            const { data: newComanda, error: createError } = await _sb.from('comandas').insert({
+                                store_id: GarcomSystem.state.storeId,
+                                numero: tableNum,
+                                status: 'ocupada',
+                                items: stampedItems,
+                                imprimir_cozinha: true,
+                                obs_geral: obsGeral || null
+                            }).select('id').single();
 
-                } else {
-                    // 2b. Comanda nova: INSERT com imprimir_cozinha=true
-                    const { data: newComanda, error: createError } = await _sb.from('comandas').insert({
-                        store_id: GarcomSystem.state.storeId,
-                        numero: tableNum,
-                        status: 'ocupada',
-                        items: stampedItems,
-                        imprimir_cozinha: true,
-                        obs_geral: obsGeral || null
-                    }).select('id').single();
-
-                    if (createError) throw createError;
-                    comandaId = newComanda.id;
+                            if (createError) throw createError;
+                            comandaId = newComanda.id;
+                        }
+                        lastErr = null;
+                        break; // Sucesso!
+                    } catch (attemptErr) {
+                        lastErr = attemptErr;
+                        console.warn(`⚠️ Tentativa ${attempt}/3 falhou ao enviar pedido Mesa ${tableNum}:`, attemptErr?.message || attemptErr);
+                        if (attempt < 3) {
+                            await new Promise(r => setTimeout(r, 1200));
+                        }
+                    }
                 }
+                if (lastErr) throw lastErr;
 
                 // 3. UI responde IMEDIATAMENTE — syncTables em background
                 GarcomSystem.ui.toast(`✅ Mesa ${tableNum} — Pedido na cozinha!`, "success");
@@ -484,7 +497,12 @@ const GarcomSystem = {
                 }
             }
             if (GarcomSystem.state.currentView === 'home') {
-                GarcomSystem.ui.updateTableStatuses(); // Light update
+                clearTimeout(GarcomSystem.realtime._uiDebounceTimer);
+                GarcomSystem.realtime._uiDebounceTimer = setTimeout(() => {
+                    if (GarcomSystem.state.currentView === 'home') {
+                        GarcomSystem.ui.updateTableStatuses(); // Light update (debounce 1s)
+                    }
+                }, 1000);
             }
         },
     },
