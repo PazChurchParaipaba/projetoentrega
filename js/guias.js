@@ -341,7 +341,7 @@ const GuiasSystem = {
 
         // 1. Busca todas as ordens (Vendas finalizadas) no período (ignorando canceladas/estornadas)
         const { data: orders, error: errorOrders } = await _sb.from('orders')
-            .select('id, total_pago, observacao, created_at, status')
+            .select('id, total_pago, taxa_servico, observacao, created_at, status')
             .eq('store_id', App.state.storeId)
             .not('status', 'in', '(cancelado,cancelada,devolvido,devolvida,CANCELADO,CANCELADA,DEVOLVIDO,DEVOLVIDA,estornado,ESTORNADO)')
             .gte('created_at', `${dI}T00:00:00`)
@@ -448,19 +448,25 @@ const GuiasSystem = {
                 const guia = relatorio[matchedKey];
                 const totalPago = parseFloat(o.total_pago || 0);
 
-                // 🔥 Comissão deve ser sobre o CONSUMO (sem taxa de serviço)
-                // Se o obsObj tiver o subtotal/consumo explícito, usa ele
-                // Senão, se houver taxa de serviço no obsObj, subtrai ela
-                // Senão, assume que não há taxa (ex: comandas internas/balcão)
+                // 🔥 Comissão do guia deve ser sobre o SUBTOTAL (consumo sem 10% do garçom)
+                // Prioridade: 1) soma real dos itens da comanda; 2) subtotal explícito; 3) totalPago - taxa_servico
                 let consumo = totalPago;
-                if (obsObj.subtotal !== undefined) {
+                if (Array.isArray(obsObj.itens) && obsObj.itens.length > 0) {
+                    const somaItens = obsObj.itens.reduce((acc, it) => {
+                        const preco = parseFloat(it.price ?? it.preco ?? 0) || 0;
+                        const qtd = parseFloat(it.qtd ?? it.quantidade ?? 1) || 1;
+                        return acc + (preco * qtd);
+                    }, 0);
+                    if (somaItens > 0) consumo = somaItens;
+                } else if (obsObj.subtotal !== undefined && parseFloat(obsObj.subtotal) > 0) {
                     consumo = parseFloat(obsObj.subtotal || 0);
-                } else if (obsObj.taxa_servico !== undefined) {
-                    consumo = totalPago - parseFloat(obsObj.taxa_servico || 0);
+                } else if (o.taxa_servico !== undefined && o.taxa_servico !== null && parseFloat(o.taxa_servico) > 0) {
+                    consumo = Math.max(0, totalPago - parseFloat(o.taxa_servico || 0));
+                } else if (obsObj.taxa_servico !== undefined && parseFloat(obsObj.taxa_servico) > 0) {
+                    consumo = Math.max(0, totalPago - parseFloat(obsObj.taxa_servico || 0));
                 } else if (obsObj.taxa && parseFloat(obsObj.taxa) > 0) {
-                    consumo = totalPago - parseFloat(obsObj.taxa);
+                    consumo = Math.max(0, totalPago - parseFloat(obsObj.taxa));
                 }
-                // 🔥 REMOVIDO: divisão genérica por 1.10 — incorreta para mesas isentas de taxa
 
                 const totalVenda = consumo;
                 const comissao = totalVenda * (guia.pct / 100);

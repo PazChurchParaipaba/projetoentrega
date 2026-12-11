@@ -297,17 +297,18 @@ const GarcomSystem = {
 
         // CORE ORDER ACTION
         sendOrder: async (tableNum, items, obsGeral = "") => {
-            if (GarcomSystem.state._isSendingOrder) return;
+            if (GarcomSystem.state._isSendingOrder) return null;
             GarcomSystem.state._isSendingOrder = true;
 
             if (GarcomSystem.ui.showLoading) GarcomSystem.ui.showLoading("🚀 Enviando para cozinha...");
 
-            if (!GarcomSystem.state.online) {
-                GarcomSystem.data.queueOrder(tableNum, items, obsGeral);
-                return;
-            }
-
             try {
+                if (!GarcomSystem.state.online) {
+                    GarcomSystem.data.queueOrder(tableNum, items, obsGeral);
+                    GarcomSystem.state.cart = [];
+                    GarcomSystem.ui.closeModal();
+                    return 'queued';
+                }
                 // Stampa os itens com flags de impressão
                 const stampedItems = items.map(i => ({
                     ...i,
