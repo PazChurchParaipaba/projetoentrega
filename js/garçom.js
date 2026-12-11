@@ -320,61 +320,49 @@ const GarcomSystem = {
                     status: 'sent'
                 }));
 
-                // 1. Executa envio com Retry Automático (até 3 tentativas em caso de oscilação de rede)
-                let comandaId = null;
-                let lastErr = null;
-                for (let attempt = 1; attempt <= 3; attempt++) {
-                    try {
-                        const { data: extComanda, error: findErr } = await _sb.from('comandas')
-                            .select('id')
-                            .eq('store_id', GarcomSystem.state.storeId)
-                            .eq('numero', tableNum)
-                            .neq('status', 'arquivada')
-                            .order('created_at', { ascending: false })
-                            .limit(1)
-                            .maybeSingle();
+                // 1. Busca apenas o ID da comanda (sem SELECT de items — mais rápido)
+                const { data: extComanda } = await _sb.from('comandas')
+                    .select('id')
+                    .eq('store_id', GarcomSystem.state.storeId)
+                    .eq('numero', tableNum)
+                    .neq('status', 'arquivada')
+                    .order('created_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
 
-                        if (findErr) throw findErr;
+                let comandaId;
 
-                        if (extComanda) {
-                            comandaId = extComanda.id;
+                if (extComanda) {
+                    comandaId = extComanda.id;
 
-                            // 2a. ✅ APPEND ATÔMICO via RPC (PostgreSQL faz o merge no servidor)
-                            const { error } = await _sb.rpc('append_comanda_items', {
-                                p_comanda_id: comandaId,
-                                p_new_items: stampedItems,
-                                p_obs_geral: obsGeral || null
-                            });
+                    // 2a. ✅ APPEND ATÔMICO via RPC (PostgreSQL faz o merge no servidor)
+                    // Zero race condition: mesmo 10 garçons ao mesmo tempo não perdem itens.
+                    // A função append_comanda_items usa || (JSONB concat) diretamente no UPDATE.
+                    const { error } = await _sb.rpc('append_comanda_items', {
+                        p_comanda_id: comandaId,
+                        p_new_items: stampedItems,
+                        p_obs_geral: obsGeral || null
+                    });
 
-                            if (error) throw error;
+                    if (error) throw error;
 
-                            // 3. 🚨 SINALIZA O AGENTE — Força a flag de impressão para True
-                            await _sb.from('comandas').update({ imprimir_cozinha: true }).eq('id', comandaId);
-                        } else {
-                            // 2b. Comanda nova: INSERT com imprimir_cozinha=true
-                            const { data: newComanda, error: createError } = await _sb.from('comandas').insert({
-                                store_id: GarcomSystem.state.storeId,
-                                numero: tableNum,
-                                status: 'ocupada',
-                                items: stampedItems,
-                                imprimir_cozinha: true,
-                                obs_geral: obsGeral || null
-                            }).select('id').single();
+                    // 3. 🚨 SINALIZA O AGENTE — Força a flag de impressão para True
+                    await _sb.from('comandas').update({ imprimir_cozinha: true }).eq('id', comandaId);
 
-                            if (createError) throw createError;
-                            comandaId = newComanda.id;
-                        }
-                        lastErr = null;
-                        break; // Sucesso!
-                    } catch (attemptErr) {
-                        lastErr = attemptErr;
-                        console.warn(`⚠️ Tentativa ${attempt}/3 falhou ao enviar pedido Mesa ${tableNum}:`, attemptErr?.message || attemptErr);
-                        if (attempt < 3) {
-                            await new Promise(r => setTimeout(r, 1200));
-                        }
-                    }
+                } else {
+                    // 2b. Comanda nova: INSERT com imprimir_cozinha=true
+                    const { data: newComanda, error: createError } = await _sb.from('comandas').insert({
+                        store_id: GarcomSystem.state.storeId,
+                        numero: tableNum,
+                        status: 'ocupada',
+                        items: stampedItems,
+                        imprimir_cozinha: true,
+                        obs_geral: obsGeral || null
+                    }).select('id').single();
+
+                    if (createError) throw createError;
+                    comandaId = newComanda.id;
                 }
-                if (lastErr) throw lastErr;
 
                 // 3. UI responde IMEDIATAMENTE — syncTables em background
                 GarcomSystem.ui.toast(`✅ Mesa ${tableNum} — Pedido na cozinha!`, "success");
@@ -446,6 +434,29 @@ const GarcomSystem = {
                             GarcomSystem.notifications.add(payload.new.msg, payload.new.type || 'info');
                             if (GarcomSystem.config.vibration) navigator.vibrate([200, 100, 200]);
                         }
+                    }
+                )
+                // Escuta Alterações no Cardápio em Realtime (só atualiza quando o gerente mexe em products)
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'products', filter: `store_id=eq.${GarcomSystem.state.storeId}` },
+                    (payload) => {
+                        const { eventType, new: newProd, old: oldProd } = payload;
+                        if (eventType === 'INSERT' && newProd) {
+                            const idx = GarcomSystem.state.menu.findIndex(p => p.id === newProd.id);
+                            if (idx >= 0) GarcomSystem.state.menu[idx] = newProd;
+                            else GarcomSystem.state.menu.push(newProd);
+                        } else if (eventType === 'UPDATE' && newProd) {
+                            const idx = GarcomSystem.state.menu.findIndex(p => p.id === newProd.id);
+                            if (idx >= 0) GarcomSystem.state.menu[idx] = newProd;
+                            else GarcomSystem.state.menu.push(newProd);
+                        } else if (eventType === 'DELETE' && oldProd) {
+                            GarcomSystem.state.menu = GarcomSystem.state.menu.filter(p => p.id !== oldProd.id);
+                        }
+                        localStorage.setItem('WAITER_MENU_CACHE', JSON.stringify(GarcomSystem.state.menu));
+                        localStorage.setItem('WAITER_MENU_TIME', Date.now());
+                        GarcomSystem.data.extractCategories();
+                        console.log(`🔄 Cardápio atualizado em realtime (${eventType})`);
                     }
                 )
                 .subscribe((status) => {
