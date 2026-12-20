@@ -138,7 +138,7 @@ Object.assign(App.store, {
             const num = String(App.state?.currentMesaNum || document.getElementById('checkout-mesa-num')?.value || '1');
             if (this._taxaPorComanda[num] !== undefined) return this._taxaPorComanda[num];
             // Mesas balcão (sem 10%): 300 (interna) + 304, 305, 307, 308 (balcão)
-            const MESAS_BALCAO = ['200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '210', '300', '301', '302', '304', '305', '306', '307', '308'];
+            const MESAS_BALCAO = ['300', '301', '302', '304', '305', '306', '307', '308'];
             return MESAS_BALCAO.includes(num) ? false : true;
         },
         set comTaxa(val) {
@@ -589,7 +589,7 @@ Object.assign(App.store, {
             // Inicializa pra tabela de controle global se for undefined
             if (App.store.state._taxaPorComanda === undefined) App.store.state._taxaPorComanda = {};
             if (App.store.state._taxaPorComanda[comanda.numero] === undefined) {
-                const MESAS_BALCAO_SEM_TAXA = ['200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '210', '300', '301', '302', '304', '305', '306', '307', '308'];
+                const MESAS_BALCAO_SEM_TAXA = ['300', '301', '302', '304', '305', '306', '307', '308'];
                 const ehBalcao = MESAS_BALCAO_SEM_TAXA.includes(String(comanda.numero)) || comanda.tipo_comanda === 'interna';
                 App.store.state._taxaPorComanda[comanda.numero] = !ehBalcao;
             }
@@ -606,8 +606,8 @@ Object.assign(App.store, {
 
         resumo.style.display = 'block';
         App.store.recalcularCheckoutRapido();
-        document.getElementById('checkout-info-txt').innerHTML = (comanda.items?.length || 0) + " itens | " + 
-            (comanda.guide_name || 'S/ Guia') + 
+        document.getElementById('checkout-info-txt').innerHTML = (comanda.items?.length || 0) + " itens | " +
+            (comanda.guide_name || 'S/ Guia') +
             ` <span style="color:#60a5fa; cursor:pointer; font-weight:bold; margin-left:5px;" onclick="GuiasSystem.selecionarGuiaParaComanda('${comanda.id}', '${comanda.numero}')">✏️ Alterar</span>`;
     },
 
@@ -820,7 +820,7 @@ Object.assign(App.store, {
                 }
 
                 const currentItems = latestC.items || [];
-            
+
                 // 🛡️ PROTEÇÃO CONTRA DUPLICIDADE: 
                 // Verifica se este exato item já foi salvo por uma tentativa anterior que deu timeout
                 const jaExiste = currentItems.some(it => it.data_lancamento === novoItem.data_lancamento);
@@ -1040,7 +1040,7 @@ Object.assign(App.store, {
         if (mesaFresca) App.store.state.currentMesaStatus = mesaFresca.status;
         if (App.store.state._taxaPorComanda === undefined) App.store.state._taxaPorComanda = {};
         if (App.store.state._taxaPorComanda[numero] === undefined) {
-            const MESAS_BALCAO_SEM_TAXA = ['200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '210', '300', '301', '302', '304', '305', '306', '307', '308'];
+            const MESAS_BALCAO_SEM_TAXA = ['300', '301', '302', '304', '305', '306', '307', '308'];
             const ehBalcao = MESAS_BALCAO_SEM_TAXA.includes(String(numero)) || (mesaFresca && mesaFresca.tipo_comanda === 'interna');
             App.store.state.comTaxa = !ehBalcao;
         }
@@ -1059,8 +1059,8 @@ Object.assign(App.store, {
                             <div>
                                 <h2 style="margin:0; font-size:1.2rem; display:flex; align-items:center; gap:8px;">
                                     Mesa ${numero}
-                                    ${mesaFresca && mesaFresca.status !== 'fechada' ? 
-                                        `<button onclick="App.store.toggleLockComanda('${mesaFresca.id}', '${numero}', ${mesaFresca.status === 'paga'})" class="btn btn-sm" title="Bloquear/Desbloquear Comanda" style="padding:0; border:none; background:transparent;">
+                                    ${mesaFresca && mesaFresca.status !== 'fechada' ?
+                `<button onclick="App.store.toggleLockComanda('${mesaFresca.id}', '${numero}', ${mesaFresca.status === 'paga'})" class="btn btn-sm" title="Bloquear/Desbloquear Comanda" style="padding:0; border:none; background:transparent;">
                                             <i class="${mesaFresca.status === 'paga' ? 'ri-lock-fill' : 'ri-lock-unlock-line'}" style="font-size:1.3rem; color:${mesaFresca.status === 'paga' ? '#ef4444' : '#94a3b8'};"></i>
                                         </button>` : ''}
                                 </h2>
@@ -1165,7 +1165,7 @@ Object.assign(App.store, {
                 App.store.state.currentMesaStatus = 'ocupada';
                 // Refresh modal state
                 App.store.abrirDetalhesMesa(num, App.state.currentComandaItems);
-            } catch(e) {
+            } catch (e) {
                 console.error(e);
                 App.utils.toast("Erro ao desbloquear comanda", "error");
             } finally {
@@ -1181,7 +1181,7 @@ Object.assign(App.store, {
                 App.store.state.currentMesaStatus = 'paga';
                 // Refresh modal state
                 App.store.abrirDetalhesMesa(num, App.state.currentComandaItems);
-            } catch(e) {
+            } catch (e) {
                 console.error(e);
                 App.utils.toast("Erro ao bloquear comanda", "error");
             } finally {
@@ -1312,12 +1312,12 @@ Object.assign(App.store, {
 
                 <!-- COLUNA DA DIREITA: AÇÕES RÁPIDAS -->
                 <div style="display:flex; flex-direction:column; gap:10px;">
-                    ${App.store.state.currentMesaStatus === 'paga' 
-                    ? `<button class="btn btn-primary btn-lg" style="height:80px; font-size:1.1rem; opacity:0.5; cursor:not-allowed;" onclick="App.utils.toast('Comanda bloqueada para novos itens.', 'warning')">
+                    ${App.store.state.currentMesaStatus === 'paga'
+                ? `<button class="btn btn-primary btn-lg" style="height:80px; font-size:1.1rem; opacity:0.5; cursor:not-allowed;" onclick="App.utils.toast('Comanda bloqueada para novos itens.', 'warning')">
                         <i class="ri-lock-fill" style="font-size:1.5rem; display:block;"></i>
                         COMANDA BLOQUEADA
                     </button>`
-                    : `<button class="btn btn-primary btn-lg" style="height:80px; font-size:1.1rem;" onclick="App.store.abrirModalLancarItem()">
+                : `<button class="btn btn-primary btn-lg" style="height:80px; font-size:1.1rem;" onclick="App.store.abrirModalLancarItem()">
                         <i class="ri-add-circle-line" style="font-size:1.5rem; display:block;"></i>
                         ADICIONAR ITEM (F2)
                     </button>`}
@@ -1623,41 +1623,41 @@ Object.assign(App.store, {
         try {
             const isParcial = App.store.state.paymentMode === 'parcial';
 
-        if (isParcial && (!App.store.state.paymentSelection || App.store.state.paymentSelection.length === 0)) {
-            return NaxioUI.alert('Atenção', "Selecione pelo menos um item para pagamento parcial.", 'warning');
-        }
+            if (isParcial && (!App.store.state.paymentSelection || App.store.state.paymentSelection.length === 0)) {
+                return NaxioUI.alert('Atenção', "Selecione pelo menos um item para pagamento parcial.", 'warning');
+            }
 
-        if (valor <= 0) return NaxioUI.alert('Erro', "Valor inválido.", 'error');
+            if (valor <= 0) return NaxioUI.alert('Erro', "Valor inválido.", 'error');
 
-        const nomeCliente = document.getElementById('pag-nome')?.value;
-        const cpfCliente = document.getElementById('pag-cpf')?.value;
+            const nomeCliente = document.getElementById('pag-nome')?.value;
+            const cpfCliente = document.getElementById('pag-cpf')?.value;
 
-        if (!await NaxioUI.confirm('Confirmação', "Confirmar recebimento de R$ " + valor.toFixed(2) + " em " + metodo + "?")) return;
+            if (!await NaxioUI.confirm('Confirmação', "Confirmar recebimento de R$ " + valor.toFixed(2) + " em " + metodo + "?")) return;
 
-        // Mapeia código fiscal
-        const mapaCodigos = { 'Dinheiro': '01', 'Pix': '17', 'Crédito': '03', 'Débito': '04' };
-        const payments = [{
-            method: metodo,
-            amount: valor,
-            code: mapaCodigos[metodo] || '99',
-            val: valor
-        }];
+            // Mapeia código fiscal
+            const mapaCodigos = { 'Dinheiro': '01', 'Pix': '17', 'Crédito': '03', 'Débito': '04' };
+            const payments = [{
+                method: metodo,
+                amount: valor,
+                code: mapaCodigos[metodo] || '99',
+                val: valor
+            }];
 
-        // Itens que estão sendo pagos
-        let itemsToPay = [];
-        let itemsRemaining = [];
+            // Itens que estão sendo pagos
+            let itemsToPay = [];
+            let itemsRemaining = [];
 
-        if (isParcial) {
-            App.state.currentComandaItems.forEach((item, idx) => {
-                if (App.store.state.paymentSelection.includes(idx)) itemsToPay.push(item);
-                else itemsRemaining.push(item);
-            });
-        } else {
-            itemsToPay = [...App.state.currentComandaItems];
-            itemsRemaining = [];
-        }
+            if (isParcial) {
+                App.state.currentComandaItems.forEach((item, idx) => {
+                    if (App.store.state.paymentSelection.includes(idx)) itemsToPay.push(item);
+                    else itemsRemaining.push(item);
+                });
+            } else {
+                itemsToPay = [...App.state.currentComandaItems];
+                itemsRemaining = [];
+            }
 
-        await App.store.finalizarFechamentoComanda(payments, valor, itemsToPay, itemsRemaining, cpfCliente, nomeCliente);
+            await App.store.finalizarFechamentoComanda(payments, valor, itemsToPay, itemsRemaining, cpfCliente, nomeCliente);
         } finally {
             window.isSubmittingPayment = false;
         }
@@ -2045,103 +2045,103 @@ Object.assign(App.store, {
         try {
             const comandaId = App.state.currentComanda;
 
-        App.utils.toast("Processando pagamento...", "info");
+            App.utils.toast("Processando pagamento...", "info");
 
-        // 1. Lógica Total vs Parcial
-        const isTotal = itemsRestantes.length === 0;
-        const novoStatus = isTotal ? 'fechada' : 'ocupada'; // Quando fecha total, ela some da tela principal
+            // 1. Lógica Total vs Parcial
+            const isTotal = itemsRestantes.length === 0;
+            const novoStatus = isTotal ? 'fechada' : 'ocupada'; // Quando fecha total, ela some da tela principal
 
-        const guiaComanda = App.store.state.currentGuia ? App.store.state.currentGuia.name : null;
-        // Preparar Order Json
-        const obsJson = JSON.stringify({
-            mesa: App.state.currentMesaNum,
-            vendedor: App.state.profile?.nome_completo || 'Sistema',
-            tipo: isTotal ? 'Fechamento Total' : 'Pagamento Parcial',
-            guia: guiaComanda,
-            itens: itemsPagos
-        });
+            const guiaComanda = App.store.state.currentGuia ? App.store.state.currentGuia.name : null;
+            // Preparar Order Json
+            const obsJson = JSON.stringify({
+                mesa: App.state.currentMesaNum,
+                vendedor: App.state.profile?.nome_completo || 'Sistema',
+                tipo: isTotal ? 'Fechamento Total' : 'Pagamento Parcial',
+                guia: guiaComanda,
+                itens: itemsPagos
+            });
 
-        // Grava Order do Caixa
-        const { data: newOrder } = await _sb.from('orders').insert({
-            store_id: App.state.storeId,
-            status: 'concluido',
-            origem_venda: 'comanda',
-            total_pago: totalPago,
-            metodo_pagamento: payments[0].method,
-            session_id: Caixa?.state?.session?.id,
-            observacao: obsJson,
-            payments_info: payments, // Ensure we save split payments here!
-            cliente_nome: nome,
-            cliente_cpf: cpf,
-            created_at: new Date().toISOString()
-        }).select().single();
+            // Grava Order do Caixa
+            const { data: newOrder } = await _sb.from('orders').insert({
+                store_id: App.state.storeId,
+                status: 'concluido',
+                origem_venda: 'comanda',
+                total_pago: totalPago,
+                metodo_pagamento: payments[0].method,
+                session_id: Caixa?.state?.session?.id,
+                observacao: obsJson,
+                payments_info: payments, // Ensure we save split payments here!
+                cliente_nome: nome,
+                cliente_cpf: cpf,
+                created_at: new Date().toISOString()
+            }).select().single();
 
-        // 2. Atualiza Comanda (Limpa os itens se for total para liberar a mesa)
-        const itemsToSave = isTotal ? [] : itemsRestantes;
-        const savedPayments = isTotal ? [] : [...payments]; // Limpa pagamentos parciais se fechou tudo
-        if (isTotal && newOrder) savedPayments.push({ _order_id: newOrder.id }); // Opcional: log do último pedido
+            // 2. Atualiza Comanda (Limpa os itens se for total para liberar a mesa)
+            const itemsToSave = isTotal ? [] : itemsRestantes;
+            const savedPayments = isTotal ? [] : [...payments]; // Limpa pagamentos parciais se fechou tudo
+            if (isTotal && newOrder) savedPayments.push({ _order_id: newOrder.id }); // Opcional: log do último pedido
 
-        const { error } = await _sb.from('comandas').update({
-            status: novoStatus,
-            items: isTotal ? itemsPagos : itemsRestantes, // Mantém itens na 'fechada' para histórico
-            payments_info: savedPayments,
-            total_pago: isTotal ? totalPago : undefined,
-            updated_at: new Date().toISOString()
-        }).eq('id', comandaId);
+            const { error } = await _sb.from('comandas').update({
+                status: novoStatus,
+                items: isTotal ? itemsPagos : itemsRestantes, // Mantém itens na 'fechada' para histórico
+                payments_info: savedPayments,
+                total_pago: isTotal ? totalPago : undefined,
+                updated_at: new Date().toISOString()
+            }).eq('id', comandaId);
 
-        if (error) return alert("Erro ao atualizar comanda: " + error.message);
+            if (error) return alert("Erro ao atualizar comanda: " + error.message);
 
-        // 4. Auditoria
-        await App.store.audit.logAction(comandaId, isTotal ? "FECHAMENTO_TOTAL" : "PAGAMENTO_PARCIAL", "Pago R$ " + totalPago.toFixed(2) + " (" + itemsPagos.length + " itens)");
+            // 4. Auditoria
+            await App.store.audit.logAction(comandaId, isTotal ? "FECHAMENTO_TOTAL" : "PAGAMENTO_PARCIAL", "Pago R$ " + totalPago.toFixed(2) + " (" + itemsPagos.length + " itens)");
 
-        // 5. Baixa Estoque (Somente itens pagos)
-        if (itemsPagos.length > 0) {
-            const contagem = {};
-            itemsPagos.forEach(p => { contagem[p.id] = (contagem[p.id] || 0) + (p.qtd || 1); });
-            const itensParaBaixar = Object.keys(contagem).map(prodId => ({ id: prodId, qtd: contagem[prodId] }));
-            _sb.rpc('descontar_estoque', { itens: itensParaBaixar });
-        }
+            // 5. Baixa Estoque (Somente itens pagos)
+            if (itemsPagos.length > 0) {
+                const contagem = {};
+                itemsPagos.forEach(p => { contagem[p.id] = (contagem[p.id] || 0) + (p.qtd || 1); });
+                const itensParaBaixar = Object.keys(contagem).map(prodId => ({ id: prodId, qtd: contagem[prodId] }));
+                _sb.rpc('descontar_estoque', { itens: itensParaBaixar });
+            }
 
-        App.utils.toast("Pagamento Registrado com Sucesso!", "success");
+            App.utils.toast("Pagamento Registrado com Sucesso!", "success");
 
-        // 6. Atualiza UI Local
-        if (isTotal) {
-            const m1 = document.getElementById('comanda-modal-tabs');
-            if (m1) m1.remove();
-            const m2 = document.getElementById('modal-fechamento-mesa');
-            if (m2) m2.remove();
-        } else {
-            // Atualiza estado local para continuar na mesa
-            App.state.currentComandaItems = itemsRestantes;
-            App.store.state.paymentSelection = []; // Limpa seleção
-            App.store.setPaymentMode('total'); // Volta para modo normal
-            // Re-renderiza abas com os itens que sobraram
-            App.store.renderActiveTab(App.state.currentMesaNum, itemsRestantes);
-        }
+            // 6. Atualiza UI Local
+            if (isTotal) {
+                const m1 = document.getElementById('comanda-modal-tabs');
+                if (m1) m1.remove();
+                const m2 = document.getElementById('modal-fechamento-mesa');
+                if (m2) m2.remove();
+            } else {
+                // Atualiza estado local para continuar na mesa
+                App.state.currentComandaItems = itemsRestantes;
+                App.store.state.paymentSelection = []; // Limpa seleção
+                App.store.setPaymentMode('total'); // Volta para modo normal
+                // Re-renderiza abas com os itens que sobraram
+                App.store.renderActiveTab(App.state.currentMesaNum, itemsRestantes);
+            }
 
-        App.store.loadComandas(); // Refresh Grid da Dashboard
+            App.store.loadComandas(); // Refresh Grid da Dashboard
 
-        // 7. Fiscal (Opcional)
-        if (await NaxioUI.confirm('Fiscal', "Recebido! Deseja emitir Nota Fiscal (NFC-e)?")) {
-            const itensParaFiscal = await App.store.enriquecerItensComNCM(itemsPagos);
+            // 7. Fiscal (Opcional)
+            if (await NaxioUI.confirm('Fiscal', "Recebido! Deseja emitir Nota Fiscal (NFC-e)?")) {
+                const itensParaFiscal = await App.store.enriquecerItensComNCM(itemsPagos);
 
-            // Payload fiscal de pagamentos
-            const paymentsParaFiscal = payments.map(p => ({
-                code: p.code,
-                val: p.val,
-                tipo: p.method,
-                metodo: p.method,
-                payment_method: p.method,
-                valor: p.val,
-                amount: p.amount,
-                bandeira: p.bandeira,
-                aut: p.aut,
-                cnpj: p.cnpj,
-                nsu: p.nsu
-            }));
+                // Payload fiscal de pagamentos
+                const paymentsParaFiscal = payments.map(p => ({
+                    code: p.code,
+                    val: p.val,
+                    tipo: p.method,
+                    metodo: p.method,
+                    payment_method: p.method,
+                    valor: p.val,
+                    amount: p.amount,
+                    bandeira: p.bandeira,
+                    aut: p.aut,
+                    cnpj: p.cnpj,
+                    nsu: p.nsu
+                }));
 
-            App.fiscal.emitirNFCeComanda(newOrder.id, App.state.storeId, itensParaFiscal, paymentsParaFiscal, cpf, nome);
-        }
+                App.fiscal.emitirNFCeComanda(newOrder.id, App.state.storeId, itensParaFiscal, paymentsParaFiscal, cpf, nome);
+            }
         } finally {
             window.isFinalizingComanda = false;
         }
@@ -2437,7 +2437,7 @@ Object.assign(App.store, {
                 if (comandaFetch) {
                     items = comandaFetch.items || [];
                     num = comandaFetch.numero;
-                    const MESAS_BALCAO_SEM_TAXA = ['200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '210', '300', '301', '302', '304', '305', '306', '307', '308'];
+                    const MESAS_BALCAO_SEM_TAXA = ['300', '301', '302', '304', '305', '306', '307', '308'];
                     const ehBalcao = MESAS_BALCAO_SEM_TAXA.includes(String(num)) || comandaFetch.tipo_comanda === 'interna';
                     comTaxa = !ehBalcao;
                 }
@@ -2914,7 +2914,7 @@ Object.assign(App.store, {
             const orders = await App.store._buscarVendasAtivasSessaoOuDia();
             for (const o of orders) {
                 let obs = {};
-                try { obs = typeof o.observacao === 'string' ? JSON.parse(o.observacao) : (o.observacao || {}); } catch (e) {}
+                try { obs = typeof o.observacao === 'string' ? JSON.parse(o.observacao) : (o.observacao || {}); } catch (e) { }
                 const pags = (obs.pays && obs.pays.length) ? obs.pays : (obs.pagamentos || []);
                 const hora = new Date(o.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
                 const ctx = `hoje na Mesa ${obs.mesa || '?'} às ${hora} (Operador: ${obs.vendedor || 'Sistema'})`;
@@ -3578,7 +3578,7 @@ Object.assign(App.store, {
         if (mesaFresca) App.store.state.currentMesaStatus = mesaFresca.status;
         if (App.store.state._taxaPorComanda === undefined) App.store.state._taxaPorComanda = {};
         if (App.store.state._taxaPorComanda[numero] === undefined) {
-            const MESAS_BALCAO_SEM_TAXA = ['200', '201', '202', '203', '204', '205', '206', '207', '208', '209', '210', '300', '301', '302', '304', '305', '306', '307', '308'];
+            const MESAS_BALCAO_SEM_TAXA = ['300', '301', '302', '304', '305', '306', '307', '308'];
             const ehBalcao = MESAS_BALCAO_SEM_TAXA.includes(String(numero)) || (mesaFresca && mesaFresca.tipo_comanda === 'interna');
             App.store.state.comTaxa = !ehBalcao;
         }
@@ -3595,10 +3595,10 @@ Object.assign(App.store, {
             numero +
             '</div>' +
             '<div>' +
-            '<h2 style="margin:0; font-size:1.2rem; display:flex; align-items:center; gap:8px;">Comanda ' + numero + 
-            (mesaFresca && mesaFresca.status !== 'fechada' ? 
+            '<h2 style="margin:0; font-size:1.2rem; display:flex; align-items:center; gap:8px;">Comanda ' + numero +
+            (mesaFresca && mesaFresca.status !== 'fechada' ?
                 '<button onclick="App.store.toggleLockComanda(\'' + mesaFresca.id + '\', \'' + numero + '\', ' + (mesaFresca.status === 'paga') + ')" class="btn btn-sm" title="Bloquear/Desbloquear Comanda" style="padding:0; border:none; background:transparent;">' +
-                    '<i class="' + (mesaFresca.status === 'paga' ? 'ri-lock-fill text-danger' : 'ri-lock-unlock-line text-muted') + '" style="font-size:1.3rem; color:' + (mesaFresca.status === 'paga' ? '#ef4444' : '#94a3b8') + ';"></i>' +
+                '<i class="' + (mesaFresca.status === 'paga' ? 'ri-lock-fill text-danger' : 'ri-lock-unlock-line text-muted') + '" style="font-size:1.3rem; color:' + (mesaFresca.status === 'paga' ? '#ef4444' : '#94a3b8') + ';"></i>' +
                 '</button>' : '') +
             '</h2>' +
             '<div style="font-size:0.85rem; color:#94a3b8;">' +
@@ -4151,10 +4151,10 @@ Object.assign(App.store, {
                 '<td style="padding:8px; display:flex; gap:5px; flex-wrap:wrap;">' +
                 (isInterna
                     ? '<button class="btn btn-sm btn-info" onclick="App.store.imprimirConferenciaInternal(\'' + c.id + '\')" title="Reimprimir Comanda"><i class="ri-printer-line"></i> Reimprimir</button>' +
-                      '<button class="btn btn-sm btn-warning" onclick="App.store.reabrirMesaInterna(\'' + c.id + '\', \'' + c.numero + '\')"><i class="ri-refresh-line"></i> Reabrir</button>'
+                    '<button class="btn btn-sm btn-warning" onclick="App.store.reabrirMesaInterna(\'' + c.id + '\', \'' + c.numero + '\')"><i class="ri-refresh-line"></i> Reabrir</button>'
                     : '<button class="btn btn-sm btn-info" onclick="App.store.imprimirConferenciaInternal(\'' + c.id + '\')" title="Reimprimir Comanda"><i class="ri-printer-line"></i> Reimprimir</button>' +
-                      '<button class="btn btn-sm btn-outline-secondary" onclick="App.store.exportarFaturaPDF(\'' + c.id + '\')"><i class="ri-file-pdf-line"></i> Fatura</button>' +
-                      '<button class="btn btn-sm btn-primary" onclick="App.store.reabrirComanda(\'' + c.id + '\')">Reabrir</button>'
+                    '<button class="btn btn-sm btn-outline-secondary" onclick="App.store.exportarFaturaPDF(\'' + c.id + '\')"><i class="ri-file-pdf-line"></i> Fatura</button>' +
+                    '<button class="btn btn-sm btn-primary" onclick="App.store.reabrirComanda(\'' + c.id + '\')">Reabrir</button>'
                 ) +
                 orderButton +
                 '</td>' +
@@ -4351,7 +4351,7 @@ Object.assign(App.store, {
                 .gte('created_at', hoje.toISOString())
                 .order('created_at', { ascending: false })
                 .limit(300);
-                
+
             let lastOrder = null;
             if (recentOrders) {
                 for (let o of recentOrders) {
@@ -4367,7 +4367,7 @@ Object.assign(App.store, {
                         } else if (obsStr.includes('Mesa ' + comanda.numero)) {
                             obsMesa = comanda.numero;
                         }
-                        
+
                         if (obsMesa && String(obsMesa) === String(comanda.numero) && o.status !== 'cancelado') {
                             lastOrder = o;
                             break;
@@ -4534,7 +4534,7 @@ App.fiscal.emitirNFCeComanda = async (orderId, storeId, items, payments, cpf = n
                     apiBase = (App.payment && App.payment.getConfig) ? App.payment.getConfig() : 'https://naxiosoftware.vercel.app';
                 }
                 if (window._sb && orderId) {
-                    try { await _sb.from('orders').update({ status_sefaz: 'processando' }).eq('id', orderId); } catch (e) {}
+                    try { await _sb.from('orders').update({ status_sefaz: 'processando' }).eq('id', orderId); } catch (e) { }
                 }
                 const response = await fetch(`${apiBase}/api/emitir_fiscal`, {
                     method: 'POST',

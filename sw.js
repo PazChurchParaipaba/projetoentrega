@@ -3,7 +3,7 @@
  * Sistema Híbrido: Cache-First para velocidade, Network-First para Hub Local.
  */
 
-const CACHE_NAME = 'naxio-extreme-v20261215a';
+const CACHE_NAME = 'naxio-extreme-v20261220a';
 const ASSETS_TO_CACHE = [
     '/',
     '/index.html',
