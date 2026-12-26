@@ -2279,6 +2279,11 @@ Object.assign(App.store, {
             return;
         }
 
+        if (String(mesaDest.id) === String(App.state.currentComanda) || String(mesaDest.numero) === String(App.state.currentMesaNum)) {
+            App.utils.toast("A mesa de destino não pode ser a mesma mesa de origem!", "warning");
+            return;
+        }
+
         // 2. Mescla itens
         const itensOrigem = App.state.currentComandaItems;
         const itensDestino = mesaDest.items || [];
