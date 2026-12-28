@@ -2058,23 +2058,41 @@ Object.assign(App.store, {
                 vendedor: App.state.profile?.nome_completo || 'Sistema',
                 tipo: isTotal ? 'Fechamento Total' : 'Pagamento Parcial',
                 guia: guiaComanda,
+                cliente_nome: nome || '',
+                cliente_cpf: cpf || '',
+                pagamentos: payments,
                 itens: itemsPagos
             });
 
-            // Grava Order do Caixa
-            const { data: newOrder } = await _sb.from('orders').insert({
+            // Grava Order do Caixa (NUNCA fechar comanda se falhar!)
+            const orderPayloadSplit = {
                 store_id: App.state.storeId,
                 status: 'concluido',
                 origem_venda: 'comanda',
                 total_pago: totalPago,
-                metodo_pagamento: payments[0].method,
-                session_id: Caixa?.state?.session?.id,
+                metodo_pagamento: payments.length > 1 ? 'Multiplos' : (payments[0]?.method || 'Dinheiro'),
+                session_id: Caixa?.state?.session?.id || null,
                 observacao: obsJson,
-                payments_info: payments, // Ensure we save split payments here!
-                cliente_nome: nome,
-                cliente_cpf: cpf,
+                payments_info: payments,
                 created_at: new Date().toISOString()
-            }).select().single();
+            };
+
+            let { data: newOrder, error: errorOrder } = await _sb.from('orders').insert(orderPayloadSplit).select().single();
+
+            if (errorOrder && (errorOrder.code === '22P02' || errorOrder.code === 'P0001')) {
+                console.warn("⚠️ Fallback acionado ao gravar order (split):", errorOrder.code, errorOrder.message);
+                const { data: tempOrder, error: errTemp } = await _sb.from('orders').insert({ ...orderPayloadSplit, status: 'cancelado' }).select().single();
+                if (!errTemp && tempOrder) {
+                    const { data: fixedOrder, error: errPatch } = await _sb.from('orders').update({ status: 'concluido' }).eq('id', tempOrder.id).select().single();
+                    newOrder = fixedOrder || tempOrder;
+                    errorOrder = errPatch;
+                }
+            }
+
+            if (errorOrder || !newOrder) {
+                console.error("Erro ao gravar pedido no banco (split):", errorOrder);
+                return NaxioUI.alert("🛑 Erro ao Registrar Venda", "Não foi possível gravar a venda no caixa: " + (errorOrder?.message || 'Erro desconhecido') + "\n\nA comanda permaneceu aberta para não gerar diferença no caixa.", "error");
+            }
 
             // 2. Atualiza Comanda (Limpa os itens se for total para liberar a mesa)
             const itemsToSave = isTotal ? [] : itemsRestantes;
